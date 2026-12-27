@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSWSH check against poker.pokerstars.com</title>
+<style>
+ body{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:28px;background:#111;color:#eee}
+ h1{font-size:17px} .ok{color:#6f6} .bad{color:#f77} .k{color:#9cf}
+ td{padding:4px 14px 4px 0;vertical-align:top} table{border-collapse:collapse}
+</style>
+<h1>Cross-site WebSocket check, run from this page's own origin</h1>
+<p>Page origin: <span class="k" id="origin"></span><br>
+No cookie, token or header is set by this page. The browser alone decides what it
+sends on the handshake.</p>
+<table id="out"></table>
+<script>
+document.getElementById('origin').textContent = location.origin;
+const targets = [
+  'wss://poker.pokerstars.com/metro/websockets',
+  'wss://poker.pokerstars.fr/metro/websockets',
+  'wss://poker.pokerstars.pt/metro/websockets'
+];
+const out = document.getElementById('out');
+for (const url of targets) {
+  const row = document.createElement('tr');
+  const a = document.createElement('td'); a.textContent = url;
+  const b = document.createElement('td'); b.textContent = 'opening...';
+  row.append(a, b); out.append(row);
+  let settled = false;
+  const done = (text, cls) => {
+    if (settled) return;
+    settled = true;
+    b.textContent = text; b.className = cls;
+  };
+  try {
+    const ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => done('HANDSHAKE ACCEPTED, socket open', 'ok');
+    ws.onerror = () => done('HANDSHAKE REFUSED (see the Network tab for the status)', 'bad');
+    ws.onclose = (e) => done('closed before open, code ' + e.code +
+                             (e.reason ? ', ' + e.reason : '') +
+                             ' (see the Network tab for the status)', 'bad');
+    setTimeout(() => done('no result within 20s', 'bad'), 20000);
+  } catch (err) {
+    done('threw ' + err, 'bad');
+  }
+}
+</script>
